@@ -137,7 +137,7 @@ fi
 
 existing_comment_id="$(
   gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$target_number/comments" \
-    --jq '.[] | select(.body | startswith(\"<!-- team-workflow-agent -->\")) | .id' |
+    --jq '.[] | select(.body | startswith("<!-- team-workflow-agent -->")) | .id' |
     tail -n 1
 ) "
 
