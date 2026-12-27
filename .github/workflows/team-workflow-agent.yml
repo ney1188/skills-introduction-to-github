@@ -1,0 +1,60 @@
+name: Team Workflow Agent
+
+on:
+  issues:
+    types: [opened, edited, reopened, closed, assigned, unassigned, labeled, unlabeled]
+  pull_request:
+    types: [opened, edited, reopened, synchronize, closed, assigned, unassigned, labeled, unlabeled]
+  issue_comment:
+    types: [created, edited]
+  workflow_dispatch:
+    inputs:
+      target_type:
+        description: "Target type"
+        required: true
+        type: choice
+        options:
+          - issue
+          - pr
+      target_number:
+        description: "Issue or pull request number"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: team-workflow-agent-${{ github.event.issue.number || github.event.pull_request.number || inputs.target_number }}
+  cancel-in-progress: true
+
+jobs:
+  update-team-summary:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run team workflow agent
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            bash .github/scripts/team-workflow-agent.sh \
+              "${{ inputs.target_type }}" \
+              "${{ inputs.target_number }}"
+          elif [[ -n "${{ github.event.issue.pull_request.url }}" ]]; then
+            bash .github/scripts/team-workflow-agent.sh \
+              pr \
+              "${{ github.event.issue.number }}"
+          elif [[ -n "${{ github.event.issue.number }}" ]]; then
+            bash .github/scripts/team-workflow-agent.sh \
+              issue \
+              "${{ github.event.issue.number }}"
+          elif [[ -n "${{ github.event.pull_request.number }}" ]]; then
+            bash .github/scripts/team-workflow-agent.sh \
+              pr \
+              "${{ github.event.pull_request.number }}"
+          fi

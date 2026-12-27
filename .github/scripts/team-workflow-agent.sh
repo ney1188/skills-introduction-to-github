@@ -1,0 +1,149 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+target_type="${1:-}"
+target_number="${2:-}"
+
+if [[ -z "$target_type" || -z "$target_number" ]]; then
+  echo "Usage: team-workflow-agent.sh <issue|pr> <number>" >&2
+  exit 1
+fi
+
+ensure_label() {
+  local label="$1"
+  local color="$2"
+  local description="$3"
+
+  gh label create "$label" --repo "$GITHUB_REPOSITORY" --color "$color" --description "$description" --force
+}
+
+set_status_label() {
+  local status="$1"
+
+  ensure_label "status:todo" "d4c5f9" "Work is waiting to start"
+  ensure_label "status:in-progress" "fbca04" "Work is actively in progress"
+  ensure_label "status:done" "0e8a16" "Work is complete"
+
+  gh pr edit "$target_number" --repo "$GITHUB_REPOSITORY" --remove-label "status:todo,status:in-progress,status:done" >/dev/null 2>&1 ||
+    gh issue edit "$target_number" --repo "$GITHUB_REPOSITORY" --remove-label "status:todo,status:in-progress,status:done" >/dev/null 2>&1 || true
+
+  if [[ "$target_type" == "pr" ]]; then
+    gh pr edit "$target_number" --repo "$GITHUB_REPOSITORY" --add-label "status:$status"
+  else
+    gh issue edit "$target_number" --repo "$GITHUB_REPOSITORY" --add-label "status:$status"
+  fi
+}
+
+summary_file="$(mktemp)"
+trap 'rm -f "$summary_file"' EXIT
+
+printf '<!-- team-workflow-agent -->\n' >"$summary_file"
+printf '## Team Workflow Summary\n\n' >>"$summary_file"
+printf '_Updated automatically by the Team Workflow Agent._\n\n' >>"$summary_file"
+
+if [[ "$target_type" == "pr" ]]; then
+  pr_json="$(gh pr view "$target_number" --repo "$GITHUB_REPOSITORY" --json title,state,isDraft,author,body,baseRefName,headRefName,assignees,reviewRequests,labels,mergeable,mergedAt,updatedAt,commits,changedFiles,additions,deletions)"
+
+  title="$(jq -r '.title' <<<"$pr_json")"
+  state="$(jq -r '.state' <<<"$pr_json")"
+  is_draft="$(jq -r '.isDraft' <<<"$pr_json")"
+  author="$(jq -r '.author.login // "unknown"' <<<"$pr_json")"
+  base="$(jq -r '.baseRefName' <<<"$pr_json")"
+  head="$(jq -r '.headRefName' <<<"$pr_json")"
+  assignees="$(jq -r 'if (.assignees | length) == 0 then "None" else [.assignees[].login] | join(", ") end' <<<"$pr_json")"
+  reviewers="$(jq -r 'if (.reviewRequests | length) == 0 then "None" else [.reviewRequests[].login // .reviewRequests[].name] | join(", ") end' <<<"$pr_json")"
+  labels="$(jq -r 'if (.labels | length) == 0 then "None" else [.labels[].name] | join(", ") end' <<<"$pr_json")"
+  commits="$(jq -r '.commits | length' <<<"$pr_json")"
+  files="$(jq -r '.changedFiles' <<<"$pr_json")"
+  additions="$(jq -r '.additions' <<<"$pr_json")"
+  deletions="$(jq -r '.deletions' <<<"$pr_json")"
+  mergeable="$(jq -r '.mergeable // "UNKNOWN"' <<<"$pr_json")"
+  updated="$(jq -r '.updatedAt' <<<"$pr_json")"
+
+  if [[ "$state" == "MERGED" ]]; then
+    status="done"
+  elif [[ "$state" == "CLOSED" ]]; then
+    status="done"
+  elif [[ "$is_draft" == "true" ]]; then
+    status="todo"
+  else
+    status="in-progress"
+  fi
+
+  cat >>"$summary_file" <<EOF
+| Field | Value |
+|---|---|
+| Type | Pull Request |
+| Title | ${title//|/\\|} |
+| State | ${state} |
+| Author | @${author} |
+| Branch | \`${head}\` -> \`${base}\` |
+| Assignees | ${assignees} |
+| Reviewers | ${reviewers} |
+| Labels | ${labels} |
+| Commits / changed files | ${commits} / ${files} |
+| Changes | +${additions} / -${deletions} |
+| Merge status | ${mergeable} |
+| Updated | ${updated} |
+EOF
+
+  set_status_label "$status"
+else
+  issue_json="$(gh issue view "$target_number" --repo "$GITHUB_REPOSITORY" --json title,state,author,body,assignees,labels,milestone,updatedAt,comments)"
+
+  title="$(jq -r '.title' <<<"$issue_json")"
+  state="$(jq -r '.state' <<<"$issue_json")"
+  author="$(jq -r '.author.login // "unknown"' <<<"$issue_json")"
+  assignees="$(jq -r 'if (.assignees | length) == 0 then "None" else [.assignees[].login] | join(", ") end' <<<"$issue_json")"
+  labels="$(jq -r 'if (.labels | length) == 0 then "None" else [.labels[].name] | join(", ") end' <<<"$issue_json")"
+  milestone="$(jq -r '.milestone.title // "None"' <<<"$issue_json")"
+  comments="$(jq -r '.comments | length' <<<"$issue_json")"
+  updated="$(jq -r '.updatedAt' <<<"$issue_json")"
+
+  if [[ "$state" == "CLOSED" ]]; then
+    status="done"
+  elif [[ "$assignees" != "None" ]]; then
+    status="in-progress"
+  else
+    status="todo"
+  fi
+
+  cat >>"$summary_file" <<EOF
+| Field | Value |
+|---|---|
+| Type | Issue |
+| Title | ${title//|/\\|} |
+| State | ${state} |
+| Author | @${author} |
+| Assignees | ${assignees} |
+| Labels | ${labels} |
+| Milestone | ${milestone} |
+| Comments | ${comments} |
+| Updated | ${updated} |
+EOF
+
+  set_status_label "$status"
+fi
+
+if [[ "${GITHUB_EVENT_NAME:-}" == "issue_comment" ]]; then
+  comment_body="$(jq -r '.comment.body // ""' "$GITHUB_EVENT_PATH")"
+  if [[ "$comment_body" == *"team-workflow-agent"* ]]; then
+    exit 0
+  fi
+fi
+
+existing_comment_id="$(
+  gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$target_number/comments" \
+    --jq '.[] | select(.body | startswith("<!-- team-workflow-agent -->")) | .id' |
+    tail -n 1
+) "
+
+existing_comment_id="${existing_comment_id//[[:space:]]/}"
+
+if [[ -n "$existing_comment_id" ]]; then
+  gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing_comment_id" \
+    --field "body=$(cat "$summary_file")" >/dev/null
+else
+  gh issue comment "$target_number" --repo "$GITHUB_REPOSITORY" --body-file "$summary_file"
+fi

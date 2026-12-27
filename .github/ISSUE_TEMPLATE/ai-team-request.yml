@@ -1,0 +1,36 @@
+name: คำขอให้ AI ทีมจัดการงาน
+description: ให้ผู้จัดการ AI แปลงคำขอเป็นแผนภาษาไทยและรออนุมัติ
+title: "[งาน AI ทีม] "
+labels:
+  - ai-team
+  - รออนุมัติ
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: เป้าหมาย
+      description: ต้องการให้ทำอะไรสำเร็จ
+      placeholder: อธิบายผลลัพธ์ที่ต้องการ
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: ขอบเขต
+      description: ระบุสิ่งที่ต้องทำและสิ่งที่ไม่ต้องทำ
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: เงื่อนไขสำเร็จ
+      description: ระบุสิ่งที่ใช้ยืนยันว่าทำสำเร็จ
+    validations:
+      required: true
+  - type: textarea
+    id: constraints
+    attributes:
+      label: ความจำกัดและความเสี่ยง
+      description: ข้อมูลลับ ข้อจำกัดของระบบ หรือสิ่งที่ต้องระวัง
+    validations:
+      required: false
