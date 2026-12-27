@@ -10,6 +10,13 @@ if [[ -z "$target_type" || -z "$target_number" ]]; then
   exit 1
 fi
 
+if [[ "${GITHUB_EVENT_NAME:-}" == "issue_comment" ]]; then
+  comment_body="$(jq -r '.comment.body // ""' "$GITHUB_EVENT_PATH")"
+  if [[ "$comment_body" == *"team-workflow-agent"* || "$comment_body" == *"ai-team-manager"* ]]; then
+    exit 0
+  fi
+fi
+
 ensure_label() {
   local label="$1"
   local color="$2"
@@ -20,18 +27,31 @@ ensure_label() {
 
 set_status_label() {
   local status="$1"
+  local desired_label="status:$status"
+  local current_label
+
+  if jq -e --arg label "$desired_label" 'index($label) != null' <<<"$labels_json" >/dev/null; then
+    return
+  fi
 
   ensure_label "status:todo" "d4c5f9" "Work is waiting to start"
   ensure_label "status:in-progress" "fbca04" "Work is actively in progress"
   ensure_label "status:done" "0e8a16" "Work is complete"
 
-  gh pr edit "$target_number" --repo "$GITHUB_REPOSITORY" --remove-label "status:todo,status:in-progress,status:done" >/dev/null 2>&1 ||
-    gh issue edit "$target_number" --repo "$GITHUB_REPOSITORY" --remove-label "status:todo,status:in-progress,status:done" >/dev/null 2>&1 || true
+  for current_label in "status:todo" "status:in-progress" "status:done"; do
+    if jq -e --arg label "$current_label" 'index($label) != null' <<<"$labels_json" >/dev/null; then
+      if [[ "$target_type" == "pr" ]]; then
+        gh pr edit "$target_number" --repo "$GITHUB_REPOSITORY" --remove-label "$current_label"
+      else
+        gh issue edit "$target_number" --repo "$GITHUB_REPOSITORY" --remove-label "$current_label"
+      fi
+    fi
+  done
 
   if [[ "$target_type" == "pr" ]]; then
-    gh pr edit "$target_number" --repo "$GITHUB_REPOSITORY" --add-label "status:$status"
+    gh pr edit "$target_number" --repo "$GITHUB_REPOSITORY" --add-label "$desired_label"
   else
-    gh issue edit "$target_number" --repo "$GITHUB_REPOSITORY" --add-label "status:$status"
+    gh issue edit "$target_number" --repo "$GITHUB_REPOSITORY" --add-label "$desired_label"
   fi
 }
 
@@ -40,11 +60,13 @@ trap 'rm -f "$summary_file"' EXIT
 
 printf '<!-- team-workflow-agent -->\n' >"$summary_file"
 printf '## Team Workflow Summary\n\n' >>"$summary_file"
-printf '_Updated automatically by the Team Workflow Agent._\n\n' >>"$summary_file"
+printf '_อัปเดตโดยระบบติดตามงานอัตโนมัติ ระบบนี้สรุปสถานะเท่านั้น ไม่ได้สร้างคำตอบ AI_\n\n' >>"$summary_file"
+printf '> หากต้องการให้ Copilot ทำงานกับ Issue ให้เปิดเมนูผู้รับผิดชอบ (Assignees) แล้วเลือก Copilot หากเปิดใช้งานในรีโพสิตอรีนี้\n\n' >>"$summary_file"
 
 if [[ "$target_type" == "pr" ]]; then
   pr_json="$(gh pr view "$target_number" --repo "$GITHUB_REPOSITORY" --json title,state,isDraft,author,body,baseRefName,headRefName,assignees,reviewRequests,labels,mergeable,mergedAt,updatedAt,commits,changedFiles,additions,deletions)"
 
+  labels_json="$(jq -c '[.labels[].name]' <<<"$pr_json")"
   title="$(jq -r '.title' <<<"$pr_json")"
   state="$(jq -r '.state' <<<"$pr_json")"
   is_draft="$(jq -r '.isDraft' <<<"$pr_json")"
@@ -92,6 +114,7 @@ EOF
 else
   issue_json="$(gh issue view "$target_number" --repo "$GITHUB_REPOSITORY" --json title,state,author,body,assignees,labels,milestone,updatedAt,comments)"
 
+  labels_json="$(jq -c '[.labels[].name]' <<<"$issue_json")"
   title="$(jq -r '.title' <<<"$issue_json")"
   state="$(jq -r '.state' <<<"$issue_json")"
   author="$(jq -r '.author.login // "unknown"' <<<"$issue_json")"
@@ -124,13 +147,6 @@ else
 EOF
 
   set_status_label "$status"
-fi
-
-if [[ "${GITHUB_EVENT_NAME:-}" == "issue_comment" ]]; then
-  comment_body="$(jq -r '.comment.body // ""' "$GITHUB_EVENT_PATH")"
-  if [[ "$comment_body" == *"team-workflow-agent"* ]]; then
-    exit 0
-  fi
 fi
 
 existing_comment_id="$(

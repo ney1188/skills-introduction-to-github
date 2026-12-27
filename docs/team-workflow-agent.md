@@ -1,27 +1,29 @@
 # Team Workflow Agent
 
-The Team Workflow Agent keeps GitHub Issues and Pull Requests synchronized with a short workflow summary.
+ระบบนี้ติดตามสถานะ Issue และ Pull Request แล้วอัปเดตคอมเมนต์สรุป ไม่ใช่ AI ที่อ่านข้อความแล้วสร้างคำตอบหรือทำงานตามคำขอ
 
-## What it does
+## ระบบนี้ทำอะไร
 
-- Updates one status comment on an Issue or Pull Request.
-- Adds `status:todo`, `status:in-progress`, or `status:done` based on assignees and lifecycle state.
-- Shows title, author, assignees, labels, milestone, branch, review, and change information.
-- Does not create duplicate summary comments.
+- อัปเดตคอมเมนต์สรุปเดียวใน Issue หรือ Pull Request
+- เพิ่มป้ายสถานะ `status:todo`, `status:in-progress` หรือ `status:done`
+- แสดงชื่อเรื่อง ผู้รับผิดชอบ ป้ายกำกับ milestone สาขา และข้อมูลรีวิว
+- ไม่ตอบคำถาม ข่าวสาร หรือสร้างโค้ดด้วยตัวเอง
 
-## Automatic triggers
+## วิธีเรียก Copilot จากแอปมือถือ
 
-The workflow runs when an Issue or Pull Request is opened, edited, reopened, closed, assigned, unassigned, labeled, or unlabeled.
+1. เปิด Issue ที่ต้องการให้ทำงาน
+2. เปิดเมนู **Assignees** หรือ **ผู้รับผิดชอบ**
+3. เลือก **Copilot** แล้วบันทึก หากตัวเลือกนี้แสดงอยู่
+4. เขียนผลลัพธ์ที่ต้องการและเงื่อนไขสำเร็จให้ชัดเจนใน Issue
 
-Issue comments can also refresh the summary. Comments created by this workflow are ignored to prevent a feedback loop.
+หากไม่มีตัวเลือก Copilot แปลว่ายังไม่ได้เปิดใช้ Copilot coding agent สำหรับบัญชีหรือรีโพสิตอรีนี้ การเพิ่ม GitHub Actions ในโค้ดอย่างเดียวไม่สามารถเปิดสิทธิ์หรือทำให้ AI ตอบคอมเมนต์ได้ ต้องเปิดใช้ Copilot coding agent ในการตั้งค่า GitHub ก่อน
 
-## Manual run
+## การทำงานอัตโนมัติและเรียกสรุปด้วยตนเอง
 
-1. Open **Actions** in the repository.
-2. Select **Team Workflow Agent**.
-3. Choose **Run workflow**.
-4. Enter `issue` or `pr` and the Issue or Pull Request number.
+เวิร์กโฟลว์จะอัปเดตสรุปเมื่อเปิด แก้ไข ปิด มอบหมาย หรือเปลี่ยนป้ายกำกับ Issue/Pull Request รวมถึงเมื่อมีคอมเมนต์ใหม่
+
+หากต้องการอัปเดตสรุปด้วยตนเอง ให้เปิด **Actions** > **Team Workflow Agent** > **Run workflow** แล้วระบุ `issue` หรือ `pr` และหมายเลขรายการ
 
 ## Permissions
 
-The workflow uses `GITHUB_TOKEN` and requires read access to repository contents, write access to Issues, and write access to Pull Requests.
+เวิร์กโฟลว์ใช้ `GITHUB_TOKEN` โดยต้องอ่านเนื้อหารีโพสิตอรีและเขียน Issue กับ Pull Request ได้ สิทธิ์นี้ไม่ใช่การเชื่อมต่อกับโมเดล AI
