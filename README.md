@@ -12,7 +12,7 @@ Remember, it's self-paced so feel free to take a break! ☕️
 
 ## Team Workflow Agent
 
-รีโพสิตอรีนี้มีระบบติดตามสถานะ GitHub Issues และ Pull Requests โดยอัปเดตคอมเมนต์สรุปและป้ายสถานะ แต่ไม่ได้สร้างคำตอบด้วย AI ดูวิธีมอบหมายงานให้ Copilot จากมือถือได้ในคู่มือ
+รีโพสิตอรีนี้มีระบบรับคำสั่งทีมจาก Issue ตอบกลับทันที อัปเดตสถานะ และมอบหมาย Copilot coding agent เมื่อเปิดใช้งาน ดูวิธีสั่งงานและวิธีตั้งค่าได้ในคู่มือ
 
 See [the Team Workflow Agent guide](docs/team-workflow-agent.md) for setup and usage.
 

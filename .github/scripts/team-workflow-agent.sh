@@ -12,7 +12,7 @@ fi
 
 if [[ "${GITHUB_EVENT_NAME:-}" == "issue_comment" ]]; then
   comment_body="$(jq -r '.comment.body // ""' "$GITHUB_EVENT_PATH")"
-  if [[ "$comment_body" == *"team-workflow-agent"* || "$comment_body" == *"ai-team-manager"* ]]; then
+  if [[ "$comment_body" == *"team-workflow-agent"* || "$comment_body" == *"ai-team-manager"* || "$comment_body" == *"ai-team-command-ack"* ]]; then
     exit 0
   fi
 fi
