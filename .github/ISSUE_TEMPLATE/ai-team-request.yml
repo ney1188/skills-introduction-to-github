@@ -9,7 +9,7 @@ body:
     id: goal
     attributes:
       label: เป้าหมาย
-      description: ต้องการให้ทำอะไรสำเร็จ หมายเหตุ: หลังสร้าง Issue ให้เลือก Copilot ในช่อง Assignees เพื่อเริ่ม Copilot coding agent (ถ้ามีตัวเลือก)
+      description: ต้องการให้ทำอะไรสำเร็จ หลังสร้าง Issue ให้เริ่ม Copilot session ใน GitHub Mobile หรือ GitHub.com และแนบ Issue นี้เป็นบริบท
       placeholder: อธิบายผลลัพธ์ที่ต้องการ
     validations:
       required: true

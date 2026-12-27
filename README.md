@@ -8,11 +8,11 @@ Mona here. I'm done preparing your exercise. Hope you enjoy! 💚
 
 Remember, it's self-paced so feel free to take a break! ☕️
 
-[![](https://img.shields.io/badge/Go%20to%20Exercise-%E2%86%92-1f883d?style=for-the-badge&logo=github&labelColor=197935)](https://github.com/ney1188/skills-introduction-to-github/issues/1)
+**ลองงาน Agent:** [สรุปข่าวการเงิน 3 เรื่องใน Issue #6](https://github.com/ney1188/skills-introduction-to-github/issues/6)
 
 ## Team Workflow Agent
 
-รีโพสิตอรีนี้มีระบบรับคำสั่งทีมจาก Issue ตอบกลับทันที อัปเดตสถานะ และมอบหมาย Copilot coding agent เมื่อเปิดใช้งาน ดูวิธีสั่งงานและวิธีตั้งค่าได้ในคู่มือ
+รีโพสิตอรีนี้มี workflow ตอบรับคำสั่งและอัปเดตสถานะ Issue; การเริ่ม Copilot session ต้องทำแยกใน GitHub Mobile หรือ GitHub.com คู่มือมีตัวอย่างงานสรุปข่าวการเงินภาษาไทยและสกิลที่ใช้ประกอบงาน
 
 See [the Team Workflow Agent guide](docs/team-workflow-agent.md) for setup and usage.
 
