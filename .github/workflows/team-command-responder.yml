@@ -1,0 +1,29 @@
+name: Team Command Responder
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  respond:
+    if: github.event.issue.pull_request == null
+    runs-on: ubuntu-latest
+    concurrency:
+      group: team-command-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Respond to team command
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          bash .github/scripts/team-command-responder.sh "$ISSUE_NUMBER"
