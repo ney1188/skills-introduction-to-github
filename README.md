@@ -12,7 +12,7 @@ Remember, it's self-paced so feel free to take a break! ☕️
 
 ## Team Workflow Agent
 
-This repository includes an automated Team Workflow Agent for GitHub Issues and Pull Requests. It maintains a single summary comment and status label for each item.
+รีโพสิตอรีนี้มีระบบติดตามสถานะ GitHub Issues และ Pull Requests โดยอัปเดตคอมเมนต์สรุปและป้ายสถานะ แต่ไม่ได้สร้างคำตอบด้วย AI ดูวิธีมอบหมายงานให้ Copilot จากมือถือได้ในคู่มือ
 
 See [the Team Workflow Agent guide](docs/team-workflow-agent.md) for setup and usage.
 
