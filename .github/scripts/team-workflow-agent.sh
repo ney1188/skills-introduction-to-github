@@ -15,9 +15,7 @@ ensure_label() {
   local color="$2"
   local description="$3"
 
-  if ! gh label view "$label" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-    gh label create "$label" --repo "$GITHUB_REPOSITORY" --color "$color" --description "$description"
-  fi
+  gh label create "$label" --repo "$GITHUB_REPOSITORY" --color "$color" --description "$description" --force
 }
 
 set_status_label() {
