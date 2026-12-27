@@ -1,0 +1,107 @@
+name: AI Team Approval Gate
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  process-approval:
+    if: github.event.issue.pull_request == null
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify Thai approval command
+        id: command
+        env:
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          normalized="$(printf '%s' "$COMMENT_BODY" | tr -d '[:space:]' | sed 's/[.,!]$//')"
+          case "$normalized" in
+            "อนุมัติ"|"/อนุมัติ")
+              echo "action=approve" >> "$GITHUB_OUTPUT"
+              ;;
+            "ขอแก้แผน"|"/ขอแก้แผน")
+              echo "action=revise" >> "$GITHUB_OUTPUT"
+              ;;
+            "ยกเลิก"|"/ยกเลิก")
+              echo "action=cancel" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "action=ignore" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
+      - name: Verify requester permission
+        if: steps.command.outputs.action != 'ignore'
+        id: permission
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          issue_author="$(gh api "repos/${{ github.repository }}/issues/${{ github.event.issue.number }}" --jq '.user.login')"
+          if [[ "$issue_author" == "${{ github.actor }}" ]]; then
+            echo "allowed=true" >> "$GITHUB_OUTPUT"
+          else
+            permission="$(gh api "repos/${{ github.repository }}/collaborators/${{ github.actor }}/permission" --jq '.permission')"
+            case "$permission" in
+              admin|maintain|write)
+                echo "allowed=true" >> "$GITHUB_OUTPUT"
+                ;;
+              *)
+                echo "allowed=false" >> "$GITHUB_OUTPUT"
+                ;;
+            esac
+          fi
+
+      - name: Apply approval or revision
+        if: steps.command.outputs.action != 'ignore' && steps.permission.outputs.allowed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTION: ${{ steps.command.outputs.action }}
+        run: |
+          ensure_label() {
+            name="$1"
+            color="$2"
+            description="$3"
+            if ! gh label view "$name" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+              gh label create "$name" --repo "${{ github.repository }}" --color "$color" --description "$description"
+            fi
+          }
+
+          ensure_label "รออนุมัติ" "fbca04" "กำลังรอผู้ใช้อนุมัติแผน"
+          ensure_label "กำลังดำเนินงาน" "1d76db" "แผนได้รับอนุมัติและกำลังดำเนินงาน"
+          ensure_label "รอตรวจผล" "0e8a16" "งานเสร็จและรอการตรวจ"
+          ensure_label "เสร็จสิ้น" "2da44e" "งานได้รับการอนุมัติและเสร็จสิ้น"
+          ensure_label "ยกเลิก" "b60205" "งานถูกยกเลิก"
+
+          issue="${{ github.event.issue.number }}"
+          gh issue edit "$issue" --repo "${{ github.repository }}" \
+            --remove-label "รออนุมัติ,กำลังดำเนินงาน,รอตรวจผล,เสร็จสิ้น,ยกเลิก" >/dev/null 2>&1 || true
+
+          case "$ACTION" in
+            approve)
+              gh issue edit "$issue" --repo "${{ github.repository }}" --add-label "กำลังดำเนินงาน"
+              message=$'<!-- ai-team-manager -->\n**อนุมัติแผนงานแล้ว**\n\nผู้อนุมัติ: @${{ github.actor }}\nสถานะ: กำลังดำเนินงาน\n\nทีม Agent อาจเริ่มงานตามแผนที่ผู้ใช้อนุมัติได้แล้ว ห้าม merge Pull Request deploy production ลบข้อมูล หรือเปลี่ยนไฟล์นอกขอบเขตโดยไม่มีอนุมัติเพิ่มเติม'
+              gh issue comment "$issue" --repo "${{ github.repository }}" --body "$message"
+              ;;
+            revise)
+              gh issue edit "$issue" --repo "${{ github.repository }}" --add-label "รออนุมัติ"
+              message=$'<!-- ai-team-manager -->\n**รับคำขอแก้แผนแล้ว**\n\nผู้ขอแก้: @${{ github.actor }}\nสถานะ: รออนุมัติ\n\nผู้จัดการทีมต้องหยุดงานชั่วคราว แก้แผนเป็นภาษาไทย และส่งรายการที่เปลี่ยนพร้อมเหตุผลเพื่อให้ตรวจใหม่'
+              gh issue comment "$issue" --repo "${{ github.repository }}" --body "$message"
+              ;;
+            cancel)
+              gh issue edit "$issue" --repo "${{ github.repository }}" --add-label "ยกเลิก"
+              message=$'<!-- ai-team-manager -->\n**ยกเลิกงานแล้ว**\n\nผู้ยกเลิก: @${{ github.actor }}\nสถานะ: ยกเลิก\n\nให้ทีมหยุดงานทุกส่วน และบันทึกผลงานก่อนหยุดโดยไม่เปลี่ยน branch หรือไฟล์เพิ่มเติม'
+              gh issue comment "$issue" --repo "${{ github.repository }}" --body "$message"
+              ;;
+          esac
+
+      - name: Reject unauthorized command
+        if: steps.command.outputs.action != 'ignore' && steps.permission.outputs.allowed == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          message=$'<!-- ai-team-manager -->\nไม่อนุญาตให้รับคำสั่งนี้\n\n@${{ github.actor }} ไม่มีสิทธิ์อนุมัติ ยกเลิก หรือขอแก้แผนใน Issue นี้'
+          gh issue comment "${{ github.event.issue.number }}" --repo "${{ github.repository }}" --body "$message"
